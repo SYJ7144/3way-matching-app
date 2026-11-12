@@ -42,14 +42,21 @@ def load_env(path: Path):
 
 
 load_env(ROOT / ".env")
-API_KEY = os.getenv("UPSTAGE_API_KEY", "").strip()
-PROJECT_ID = os.getenv("UPSTAGE_PROJECT_ID", "").strip()
-AGENT_ID = os.getenv("AGENT_ID", "agt_ctSGsPUWiCkjnxfbYv4mw8").strip()
-CONFIG_ID = os.getenv("CONFIG_ID", "29").strip()
-API_BASE = os.getenv("UPSTAGE_BASE_URL", "https://api.upstage.ai/v2").rstrip("/")
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-SUPABASE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SECRET_KEY") or "").strip()
-BUCKET = os.getenv("SUPABASE_BUCKET", "wembanyama").strip()
+
+
+def env(name, default=""):
+    """Vercel 화면에 값을 붙여 넣을 때 따옴표·공백·줄바꿈이 같이 들어가는 경우가 있어 벗겨 낸다."""
+    return (os.getenv(name) or default).strip().strip('"').strip("'").strip()
+
+
+API_KEY = env("UPSTAGE_API_KEY")
+PROJECT_ID = env("UPSTAGE_PROJECT_ID")
+AGENT_ID = env("AGENT_ID", "agt_X3ifuj52zeb9rBJddXTxDC")
+CONFIG_ID = env("CONFIG_ID", "1")
+API_BASE = env("UPSTAGE_BASE_URL", "https://api.upstage.ai/v2").rstrip("/")
+SUPABASE_URL = env("SUPABASE_URL").rstrip("/")
+SUPABASE_KEY = env("SUPABASE_SERVICE_ROLE_KEY") or env("SUPABASE_SECRET_KEY")
+BUCKET = env("SUPABASE_BUCKET", "wembanyama")
 MAX_ACTIVE = int(os.getenv("WORKERS", "3"))          # 동시에 Upstage 에서 돌리는 건 수
 POLL_SEC = float(os.getenv("POLL_SEC", "3"))
 JOB_TIMEOUT_SEC = int(os.getenv("JOB_TIMEOUT_SEC", "900"))

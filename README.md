@@ -1,7 +1,7 @@
 # 웸반야마 지급검수
 
 공급사에 대금을 지급하기 전에 **발주서 · 입고 확인서 · 청구서** 세 서류를 맞춰 보는 일(3-way 매칭)을 AI가 1차로 처리하는 웹 서비스입니다.
-서류를 올리면 Upstage Studio 워크플로우(웸반야마 3-way 매칭, 설정 #29)가 서류를 나누고, 품목마다 수량과 단가를 대조해 **지급승인 / 지급보류 / 검토필요**로 판정합니다.
+서류를 올리면 Upstage Studio 워크플로우(웸반야마 3-way 매칭, 설정 #1)가 서류를 나누고, 품목마다 수량과 단가를 대조해 **지급승인 / 지급보류 / 검토필요**로 판정합니다.
 담당자는 그 결과로 바로 다음 일을 하면 됩니다. 승인 건은 전표 등록, 보류 건은 공급사 정정 요청, 검토 건은 원본 확인입니다.
 
 ---
@@ -25,12 +25,12 @@
 |---|---|
 | `UPSTAGE_API_KEY` | Upstage API 키 |
 | `UPSTAGE_PROJECT_ID` | `proj_8HUnEaqqAk9pvRNemsysjF` |
-| `AGENT_ID` | `agt_ctSGsPUWiCkjnxfbYv4mw8` |
-| `CONFIG_ID` | `29` |
+| `AGENT_ID` | `agt_X3ifuj52zeb9rBJddXTxDC` |
+| `CONFIG_ID` | `1` |
 | `SUPABASE_URL` | ①에서 복사한 Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | ①에서 복사한 service_role 키 |
 
-3. 배포 주소에서 `/api/status`를 열어 `"api_ready": true, "storage_ready": true`가 보이면 준비가 끝났습니다. 화면 오른쪽 위에는 `AI 연결됨 · 워크플로우 설정 #29`이 보입니다.
+3. 배포 주소에서 `/api/status`를 열어 `"api_ready": true, "storage_ready": true`가 보이면 준비가 끝났습니다. 화면 오른쪽 위에는 `AI 연결됨 · 워크플로우 설정 #1`이 보입니다.
 
 ### 로컬에서 실행 (개발용)
 ```bash
