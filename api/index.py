@@ -676,6 +676,10 @@ class handler(BaseHTTPRequestHandler):  # Vercel 은 이 이름(handler)의 클�
     def route(self, method):
         u = urllib.parse.urlparse(self.path)
         p, qs = u.path, urllib.parse.parse_qs(u.query)
+        # Vercel 은 /api/* 를 /api/index 로 다시 보내며 원래 경로를 __path 로 붙여 준다 (vercel.json)
+        orig = (qs.pop("__path", None) or [None])[0]
+        if orig is not None:
+            p = "/api/" + orig.lstrip("/")
         try:
             return self.dispatch(method, p, qs)
         except ApiError as e:
@@ -723,7 +727,7 @@ class handler(BaseHTTPRequestHandler):  # Vercel 은 이 이름(handler)의 클�
                 if not raw:
                     raise ApiError(404, "처리 로그가 아직 없습니다")
                 return self.send_json(raw)
-            raise ApiError(404, "없는 주소")
+            raise ApiError(404, "없는 주소", {"path": p})
 
         if method == "POST":
             if p == "/api/advance":  # 화면이 주기적으로 부름: 대기 건 시작 + 실행 중 건 상태 확인
@@ -820,4 +824,4 @@ class handler(BaseHTTPRequestHandler):  # Vercel 은 이 이름(handler)의 클�
             storage_delete([obj_path(c["id"], f["stored"]) for f in c.get("files") or []])
             DB.delete(c["id"])
             return self.send_json({"ok": True})
-        raise ApiError(404, "없는 주소")
+        raise ApiError(404, "없는 주소", {"path": p})
