@@ -1,0 +1,8 @@
+.env
+data/
+데모용_서류/
+실행하기.command
+실행하기.bat
+dev.py
+__pycache__/
+.DS_Store

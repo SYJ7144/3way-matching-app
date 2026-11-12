@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웸반야마 지급검수</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%235b4cf5'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>W</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="style.css?v=6">
+<!-- 여러 서류를 PDF 1개로 합칠 때 사용 (불러오지 못하면 파일을 따로 첨부해 한 건으로 보냄) -->
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">
+    <div class="logo">W</div>
+    <div>
+      <div class="brand-name">웸반야마 지급검수</div>
+      <div class="brand-sub">발주서 · 입고 확인서 · 청구서 대조 후 지급 1차 판정</div>
+    </div>
+  </a>
+  <div class="top-right">
+    <span id="api-pill" class="pill">연결 확인 중</span>
+    <button id="rules-btn" class="ghost">판정 기준</button>
+    <button id="upload-btn" class="primary">+ 서류 올리기</button>
+  </div>
+</header>
+
+<div id="api-banner" class="banner hidden"></div>
+
+<main id="view-inbox" class="page hidden">
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div class="filters" id="filters">
+        <button class="chip active" data-f="all">전체</button>
+        <button class="chip" data-f="todo">담당자 확인 대기</button>
+        <button class="chip" data-f="running">검수 중</button>
+        <button class="chip" data-f="지급 승인">지급 승인</button>
+        <button class="chip" data-f="지급 보류">지급 보류</button>
+        <button class="chip" data-f="error">오류</button>
+      </div>
+      <input id="search" type="search" placeholder="접수번호 · 발주번호 · 파일명 · 사유 검색 (일부만 입력해도 됨)">
+    </div>
+    <div id="bulk" class="bulk hidden">
+      <span id="bulk-count"></span>
+      <button class="secondary" id="bulk-csv">선택 건 지급전표 CSV</button>
+      <button class="ghost danger" id="bulk-del">선택 건 삭제</button>
+    </div>
+    <table class="list">
+      <thead><tr>
+        <th class="cb"><input type="checkbox" id="check-all" aria-label="전체 선택"></th>
+        <th>접수번호</th><th>서류</th><th>발주번호</th><th>AI 판정</th><th>사유</th>
+        <th class="num">청구 합계</th><th>지급예정일</th><th>처리 상태</th>
+      </tr></thead>
+      <tbody id="list-body"></tbody>
+    </table>
+    <div id="empty" class="empty hidden">
+      <div class="empty-title">검수할 서류를 올려 주세요</div>
+      <ol class="how">
+        <li><b>서류 올리기</b> — 한 거래의 발주서 · 입고 확인서 · 청구서를 PDF나 사진으로 올립니다. 세 서류가 한 파일에 있어도, 따로 있어도 됩니다.</li>
+        <li><b>AI 1차 판정</b> — 서류를 나누고 품목마다 수량 · 단가를 맞춰 <span class="dbadge ok">지급승인</span> <span class="dbadge hold">지급보류</span> <span class="dbadge review">검토필요</span> 중 하나로 판정합니다 (건당 30~60초).</li>
+        <li><b>담당자 처리</b> — 승인 건은 전표 정보를 내려받고, 보류 건은 공급사 정정 요청 메일을, 검토 건은 확인할 항목을 보고 최종 처리합니다.</li>
+      </ol>
+      <button class="primary" id="empty-upload">+ 서류 올리기</button>
+    </div>
+  </section>
+</main>
+
+<main id="view-case" class="page hidden"></main>
+
+<!-- 서류 올리기 -->
+<dialog id="upload">
+  <form method="dialog" class="dlg">
+    <div class="dlg-head"><b>서류 올리기</b><button class="ghost x" value="cancel" aria-label="닫기">✕</button></div>
+    <label id="drop" class="drop">
+      <input id="file-input" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.heic,.docx,.xlsx,.hwp,.hwpx">
+      <div class="drop-big">파일을 끌어다 놓거나 눌러서 고르세요</div>
+      <div class="muted">PDF · JPG · PNG(휴대폰 사진) · Word · Excel / 파일당 30MB까지</div>
+    </label>
+    <ul id="file-list" class="file-list"></ul>
+    <fieldset id="group-opt" class="group-opt hidden">
+      <legend>파일 여러 개를 어떻게 검수할까요?</legend>
+      <label class="opt"><input type="radio" name="group" value="one" checked>
+        <span><b>한 거래로 묶어 검수</b><br><span class="muted">발주서 · 입고서 · 청구서가 파일로 나뉘어 있을 때 (위 순서대로 합칩니다)</span></span></label>
+      <label class="opt"><input type="radio" name="group" value="each">
+        <span><b>파일마다 따로 검수</b><br><span class="muted">파일 하나에 거래 1건의 서류가 모두 들어 있을 때 · 지급일에 여러 건을 한 번에</span></span></label>
+    </fieldset>
+    <div id="upload-msg" class="form-msg"></div>
+    <div class="dlg-foot">
+      <span class="muted">올린 서류는 우리 저장소(Supabase)와 Upstage에서만 처리됩니다.</span>
+      <button class="ghost" value="cancel">취소</button>
+      <button id="upload-go" class="primary" value="default" disabled>검수 시작</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 판정 기준 -->
+<dialog id="rules">
+  <div class="dlg wide">
+    <div class="dlg-head"><b>AI가 판정하는 방법</b><button class="ghost x" onclick="this.closest('dialog').close()" aria-label="닫기">✕</button></div>
+    <div class="rules">
+      <div class="flow" id="flow"></div>
+      <table class="items rule-table">
+        <thead><tr><th>판정</th><th>언제</th><th>담당자가 할 일</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dbadge ok">지급승인</span></td><td>모든 품목에서 발주 · 입고 · 청구 수량과 단가가 맞음. 품목명 표기 차이(한글/영문, 어순)와 BOX↔EA처럼 환산 근거가 서류에 있는 단위 차이, 입고분만 청구한 부분 납품은 승인</td><td>전표 정보를 확인하고 지급 확정</td></tr>
+          <tr><td><span class="dbadge hold">지급보류</span></td><td>초과 청구, 초과 입고, 단가 불일치, 발주에 없는 품목 청구, 금액 · 세액 계산 오류처럼 실제로 숫자가 다름</td><td>공급사에 정정 요청 메일을 보내고 보류 확정 → 수정 서류가 오면 다시 검수</td></tr>
+          <tr><td><span class="dbadge review">검토필요</span></td><td>서류가 빠졌거나 읽을 수 없음, 발주번호가 서로 다름, 품번이 달라 같은 품목인지 확실하지 않음, 환산 근거 없는 단위 혼재 — AI가 추측하지 않고 사람에게 넘김</td><td>확인할 항목을 원본과 대조한 뒤 직접 지급 확정 또는 보류</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">AI 판정은 1차 검토입니다. 어떤 판정이든 담당자가 <b>지급 확정 / 지급 보류</b>를 눌러야 처리가 끝나며, AI와 다르게 처리하면 사유를 남깁니다.</p>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="app.js?v=6"></script>
+</body>
+</html>
