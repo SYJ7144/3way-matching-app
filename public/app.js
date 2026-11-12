@@ -115,6 +115,7 @@ async function init() {
   $('#check-all').onchange = (e) => { visibleCases().forEach((c) => e.target.checked ? S.selected.add(c.id) : S.selected.delete(c.id)); renderInbox(); };
   $('#bulk-csv').onclick = () => downloadCsv([...S.selected]);
   $('#bulk-del').onclick = bulkDelete;
+  $('#bulk-rerun').onclick = bulkRerun;
   setupUpload();
   window.addEventListener('hashchange', route);
   await refreshStatus();
@@ -235,6 +236,23 @@ async function bulkDelete() {
   if (!confirm(`${ids.length}건을 삭제할까요? 올린 서류와 검수 결과가 모두 지워집니다.`)) return;
   for (const id of ids) { try { await api(`/api/cases/${id}`, { method: 'DELETE' }); S.selected.delete(id); } catch (e) { toast(`${id}: ${e.message}`); } }
   await refreshCases(); renderInbox();
+}
+async function bulkRerun() {
+  const picked = S.cases.filter((c) => S.selected.has(c.id));
+  const ids = picked.filter((c) => !RUNNING.includes(c.status)).map((c) => c.id);
+  const busy = picked.length - ids.length;
+  if (!ids.length) return toast('선택한 건이 모두 이미 검수 중입니다');
+  if (!confirm(`${ids.length}건을 같은 서류로 다시 검수할까요?${busy ? ` (검수 중인 ${busy}건은 건너뜁니다)` : ''}\n지금 판정과 담당자 처리는 이전 판정으로 옮겨지고, 3건씩 차례로 검수합니다.`)) return;
+  const btn = $('#bulk-rerun'); btn.disabled = true;
+  let ok = 0;
+  try {
+    for (const id of ids) {
+      try { await post(`/api/cases/${id}/rerun`, { reason: '검수함에서 여러 건 다시 검수' }); S.selected.delete(id); ok++; }
+      catch (e) { toast(`${id}: ${e.message}`); }
+    }
+  } finally { btn.disabled = false; }
+  if (ok) toast(`${ok}건 다시 검수를 시작했습니다${ok < ids.length ? ` · ${ids.length - ok}건 실패` : ''}`);
+  S.sig = ''; await refreshCases(); renderInbox(); kick(true);
 }
 
 /* ---------------- 서류 올리기 ---------------- */
